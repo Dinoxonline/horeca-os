@@ -1,21 +1,21 @@
-# Horeca OS POS — multi-provider betaalmodule (prototype)
+# Horeca OS POS — centrale betaalproviderkeuze (prototype)
 
-Route: /kassa/betalingen. Alleen zichtbaar voor de eigenaar van de werkruimte. Dit is een geïsoleerde simulatie; geen netwerkverkeer naar betaalproviders, geen opslag in Supabase, geen echte betaalstatus, geen productiegegevens. Er worden geen provider-credentials opgevraagd of opgeslagen.
+Route: /kassa/betalingen. Alleen zichtbaar voor de eigenaar van de werkruimte. De route bevat een backoffice en een voorbeeldweergave van de medewerkerskassa, niet een live medewerkersroute. Geen netwerkverkeer naar providers, geen databaseopslag, geen echte kaartbetaling.
 
-## Ontwerp
-- Eén providerregister: PAY.nl en Mollie, uitbreidbaar met een derde adapter.
-- Per vestiging beschikbare providers en een voorkeur. Per betaling keuze en betaalwijze (Tap to Pay, terminal, online).
-- Een poging houdt de provider en bedrag in eurocenten vast. Een onbekende of lopende status blokkeert een nieuwe poging. Splitsen van rekeningen kan over meerdere providers.
-- Standaard PAY.nl als voorstel; Mollie eveneens selecteerbaar. Deze instellingen zijn in deze versie in-memory, niet definitief.
+## Functionele afspraak
+- Alleen de eigenaar kiest per vestiging de actieve provider: PAY.nl of Mollie. Beide kunnen beschikbaar blijven voor beheer. PAY.nl is de initiële testvoorkeur.
+- Medewerkers zien uitsluitend betaalwijze, bedrag en status; geen providerkeuze of providernaam in de kassainterface. De provider-app kan bij Tap to Pay wel zijn eigen branding tonen.
+- Providerkeuze wordt automatisch toegepast op nieuwe betalingen. Een lopende/onzekere poging blokkeert wijziging of retry. Historische pogingen behouden hun oorspronkelijke provider.
+- De testweergave geeft de medewerkerscomponent een projectie zonder provideridentiteit of instellingen. Testbediening is alleen voor de eigenaar; geen medewerker mag zelf een betaling bevestigen.
 
-## Echte integratie (nog niet gerealiseerd)
-- PAY.nl: PAY.POS Same Device Inject en Cloud Connect voor compatibele terminals. Browser-to-app kent beperkingen; PWA of native wrapper zo nodig testen. https://developer.pay.nl/docs/inperson
-- Mollie: API-to-app voor Tap op iOS/Android, app-to-app alleen Android. https://docs.mollie.com/docs/mobile-solutions
-- Accounts, testomgeving, terminalregistratie, specifieke tarieven/voorwaarden en iOS/Android end-to-end validatie nodig. Geen echte betaling zonder expliciete activering na tests.
-- Server-only adaptercontract: createAttempt, fetchStatus, refund, reconcile; credentials server-side en gescheiden per vestiging/provider. Bewaar geen PAN, CVV of PIN. Geen live secrets in frontend of GitHub.
-- Betaalbedrag uitsluitend uit geautoriseerde serverberekening, niet uit de client. Transactionele reservering van het openstaande saldo, unieke idempotency key, geldbedragen in integer cents, tenant- en vestigingsscope. Database als bron van waarheid; atomische statusovergangen en onveranderlijk transactieregister. Valideer provider, referentie, bedrag, valuta en account bij statuscontrole via officiële API. Browserredirect is nooit bewijs. Webhooks verifiëren en dedupliceren, onzekere uitkomst nooit automatisch door andere provider opnieuw incasseren.
-- Tests: verkeerde bedragen, dubbele callbacks, timeouts, storingen, offline, deelbetalingen, annuleringen/refunds, kasafsluiting, audit, uitbetalingsreconciliatie. RLS/rechten, PCI-scope met provider, AVG, fiscale bewaarplicht en back-up/herstel moeten beoordeeld zijn vóór productie.
+## Productie-eisen (nog niet gerealiseerd)
+- Permanente server-side configuratie per vestiging, uitsluitend wijzigbaar door geautoriseerde beheerders met auditlog. Geen providerparameter accepteren vanuit medewerkersclients. Geen client-side role check als enige beveiliging.
+- Server kiest provider uit vertrouwde configuratie. Bedrag uit geautoriseerde rekening, transactionele saldoreservering, unieke idempotency key, eurocenten, tenant- en vestigingsscope. Bewaar providerreferentie per poging, verifieer status/bedrag/valuta/account via officiële API, nooit via browserredirect alleen. Webhooks verifiëren en dedupliceren. Onzekere betaling nooit automatisch opnieuw proberen via een andere provider.
+- API adapters voor PAY.nl (https://developer.pay.nl/docs/inperson) en Mollie (https://docs.mollie.com/docs/mobile-solutions), testaccounts, Android/iPhone, terminalregistratie en providervoorwaarden valideren.
+- Credentials uitsluitend server-side, geen PAN/CVV/PIN opslaan. RLS/rechten, PCI-scope, AVG, fiscale bewaarplicht, back-up/herstel en onafhankelijke beveiligingscontrole vóór livegebruik.
+- Geen productiedatabase aanpassen in deze prototypebranch.
 
 ## Testen
 `node --test tests/pos-payment-simulator.test.mjs`
-De huidige tests valideren alleen de simulatieregels, geen externe API of echte betaaltransacties.
+
+Tests zijn uitsluitend simulatieregels, geen echte API, geen serverautorisatie of daadwerkelijke betaaltransacties. Instellingen zijn in-memory en verdwijnen bij verlaten/herladen.
