@@ -20,3 +20,6 @@ Deze afspraken gelden voor alle modules, niet alleen voor Kassa. Iedere toevoegi
 - De databaseback-upregistratie op 16 december 2026 toont mislukte recente pogingen en als laatste gemelde gecontroleerde kopie 1 oktober 2026. Volledig herstel is niet bewezen. Geen productiedatabase wijzigen totdat betrouwbaar herstel is vastgesteld.
 - Broncodearchieven in GitHub zijn geen onafhankelijke offsiteback-up. De bestaande versleutelde lokale/Dropbox-back-upvoorziening moet worden gecontroleerd en voor codekopieën worden uitgebreid. Een afzonderlijke gecontroleerde externe kopie is nog niet gerealiseerd.
 - Het overzicht in de app gebruikt een vastgelegd POS-versieregister en links naar de volledige GitHub-geschiedenis en Vercel. Geen automatische productierestore. Nieuwe versies moeten aan het register worden toegevoegd.
+
+## Back-upincident 16 december 2026
+- Zie docs/BACKUP-INCIDENT-20261216.md voor de bevestigde oorzaak, lokale installatie en verificatie. Deze correctie krijgt herstelpunt backup/pos-20261216-v0.3.1. De voorafgaande v0.3.0 blijft behouden. Geen productie- of databaseherstel zonder bewijs van geslaagde export en geïsoleerde hersteltest.

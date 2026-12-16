@@ -71,7 +71,17 @@ try{
     if(-not(Test-Path -LiteralPath $quotes -PathType Container)){throw 'Quotation folder missing'}
     [IO.Directory]::CreateDirectory($runDir)|Out-Null
     [IO.Directory]::CreateDirectory($dropbox)|Out-Null
-    $lock=[IO.File]::Open($lockPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    # The file is a permanent lock carrier, not proof of an active run.
+    # Windows releases the exclusive handle when a process exits, even after a crash.
+    # Do not delete the file: another process may have acquired its handle.
+    try {
+        $lock=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    } catch {
+        $cause=$_.Exception
+        while($null -ne $cause.InnerException){$cause=$cause.InnerException}
+        if($cause -is [IO.IOException] -and (($cause.HResult -band 65535) -in @(32,33))){throw 'BACKUP_ALREADY_RUNNING'}
+        throw
+    }
     if($Mode -eq 'CheckOnly'){$result.ok=$true;return}
 
     if($Mode -in @('Hourly','Daily','Full')){
@@ -98,30 +108,30 @@ try{
     }
     $result.ok=$true
 } catch {
-    $result.error=if($_.Exception.Message -match 'expired'){ 'READ_CREDENTIAL_EXPIRED' } else { 'AUTOMATIC_BACKUP_FAILED' }
+    $result.error=if($_.Exception.Message -eq 'BACKUP_ALREADY_RUNNING'){ 'BACKUP_ALREADY_RUNNING' } elseif($_.Exception.Message -match 'expired'){ 'READ_CREDENTIAL_EXPIRED' } else { 'AUTOMATIC_BACKUP_FAILED' }
     $result.failureComponent=$_.Exception.Message
     throw
 } finally {
-    $result.completedAt=[DateTime]::UtcNow.ToString('o')
-    [IO.Directory]::CreateDirectory($runDir)|Out-Null
-    $report=Join-Path $runDir 'RUN-RESULT.json'
-    if ($Mode -eq 'Hourly') {
-        # Only sanitized status metadata is sent. Backup-reader rights stay read-only.
+    try {
+        $result.completedAt=[DateTime]::UtcNow.ToString('o')
+        [IO.Directory]::CreateDirectory($runDir)|Out-Null
+        $report=Join-Path $runDir 'RUN-RESULT.json'
+        if ($Mode -eq 'Hourly') {
+            # Only sanitized status metadata is sent. Backup-reader rights stay read-only.
+            $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $report -Encoding utf8
+            try {
+                $delivery=@(& $node (Join-Path $repo 'scripts/backups/runtime/report-status.mjs') $report $pwsh 2>&1)
+                $result.statusReported=($LASTEXITCODE -eq 0)
+            } catch { $result.statusReported=$false }
+            if (-not $result.statusReported) { Write-Warning 'Back-upstatus kon niet aan Horeca OS worden doorgegeven.' }
+        }
         $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $report -Encoding utf8
-        try {
-            $delivery=@(& $node (Join-Path $repo 'scripts/backups/runtime/report-status.mjs') $report $pwsh 2>&1)
-            $result.statusReported=($LASTEXITCODE -eq 0)
-        } catch { $result.statusReported=$false }
-        if (-not $result.statusReported) { Write-Warning 'Back-upstatus kon niet aan Horeca OS worden doorgegeven.' }
-    }
-    $result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $report -Encoding utf8
-    if(Test-Path -LiteralPath $dropbox -PathType Container){
-        $reportTarget=Join-Path $dropbox ("HorecaOS-AUTOMATISCH-$runId-RUN-RESULT.json")
-        if(-not(Test-Path -LiteralPath $reportTarget)){[IO.File]::Copy($report,$reportTarget,$false)}
-    }
-    if($lock){
-        $lock.Dispose()
-        if(Test-Path -LiteralPath $lockPath){Remove-Item -LiteralPath $lockPath -Force}
+        if(Test-Path -LiteralPath $dropbox -PathType Container){
+            $reportTarget=Join-Path $dropbox ("HorecaOS-AUTOMATISCH-$runId-RUN-RESULT.json")
+            if(-not(Test-Path -LiteralPath $reportTarget)){[IO.File]::Copy($report,$reportTarget,$false)}
+        }
+    } finally {
+        if($null -ne $lock){$lock.Dispose()}
     }
     $result|ConvertTo-Json -Depth 8 -Compress
 }

@@ -59,3 +59,7 @@ volgende database-exports.
 Bij voorbereiding van de uitrol is Next.js binnen dezelfde 15.5-reeks gepatcht
 van 15.5.21 naar 15.5.26 vanwege bestaande beveiligingsmeldingen.
 Bron: https://github.com/vercel/next.js/releases/tag/v15.5.26
+
+## Vergrendeling (broncodecorrectie 16 december 2026)
+
+De Windows-runner moet een permanent lockbestand met exclusief FileShare.None-handle gebruiken, niet CreateNew en daarna verwijderen. Hierdoor blokkeert een achtergebleven bestand zonder open handle geen volgende run. Een daadwerkelijk actieve back-up blijft beschermd. De lokale geplande taak moet de gecorrigeerde runner gebruiken; een Vercel-deployment is geen installatie daarvan. Zie docs/BACKUP-INCIDENT-20261216.md. De daadwerkelijke nieuwe database-export en hersteltest moeten nog worden gecontroleerd.
