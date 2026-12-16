@@ -53,3 +53,10 @@ Belangrijke routes:
 ## Onderhoudsregel
 
 Werk dit document alleen bij met bevestigde, duurzame informatie.
+
+## Verplicht versiebeheer en herstelpunten (16 december 2026)
+
+- Alle kassagerelateerde functionaliteit staat onder de ene uitklapbare hoofdmodule Kassa. Bestaande overige modules blijven intact.
+- PAY.nl en Mollie zijn uitsluitend instelbaar in de backoffice; medewerkers kiezen alleen de betaalwijze.
+- Iedere toevoeging, wijziging en verwijdering van Horeca OS krijgt een afzonderlijke versie, duidelijke commit, logregel en herstelpunt. Geen productie- of gegevenswijziging zonder gecontroleerde back-up en veilige herstelprocedure.
+- Zie docs/VERSIONING-AND-RECOVERY.md. Maak broncodeherstelpunten vóór en na een release en test een nieuwe preview. Broncode- en databaseback-ups zijn gescheiden. Nooit oude financiële data terugzetten zonder reconciliatie.

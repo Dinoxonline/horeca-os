@@ -1,0 +1,59 @@
+name: Broncode-herstelpunten
+on:
+  push:
+    branches:
+      - '**'
+      - '!backup/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Broncode ophalen zonder schrijfrechten
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Maak gecontroleerde archieven en wijzigingslog
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          BACKUP_DIR: ${{ runner.temp }}/horeca-source-backups
+        run: |
+          set -euo pipefail
+          mkdir -p "$BACKUP_DIR"
+          list="$BACKUP_DIR/revisions.txt"
+          # Preserve the old head as well as each newly reachable commit.
+          if [[ -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            printf '%s\n' "$BEFORE" > "$list"
+            git rev-list --reverse "$BEFORE..$HEAD_SHA" >> "$list"
+          elif git show-ref --verify --quiet refs/remotes/origin/main; then
+            base="$(git merge-base "$HEAD_SHA" refs/remotes/origin/main)"
+            printf '%s\n' "$base" > "$list"
+            git rev-list --reverse "$base..$HEAD_SHA" >> "$list"
+          else
+            : > "$list"
+          fi
+          printf '%s\n' "$HEAD_SHA" >> "$list"
+          sort -u "$list" -o "$list"
+          while IFS= read -r sha; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            git archive --format=zip --prefix=horeca-os/ -o "$BACKUP_DIR/$sha.zip" "$sha"
+            git show -s --format='Commit: %H%nOuders: %P%nDatum: %aI%nWijziging: %s%n%b' "$sha" > "$BACKUP_DIR/$sha.txt"
+            git diff-tree --root --no-commit-id --name-status -r -m "$sha" >> "$BACKUP_DIR/$sha.txt"
+            unzip -tq "$BACKUP_DIR/$sha.zip"
+          done < "$list"
+          cd "$BACKUP_DIR"
+          sha256sum ./*.zip ./*.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Bewaar broncodearchieven (30 dagen)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: horeca-os-broncode-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/horeca-source-backups/
+          retention-days: 30
+          if-no-files-found: error

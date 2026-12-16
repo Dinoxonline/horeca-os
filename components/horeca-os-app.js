@@ -22,6 +22,10 @@ import StaffTickets from "./staff-tickets";
 import Quotes from "./quotes";
 import BackupOverview from "./backup-overview";
 import PosPaymentLab from "./pos-payment-lab";
+import PosNavigation from "./pos-navigation";
+import PosModuleOverview from "./pos-module-overview";
+import VersionHistory from "./version-history";
+import { posRouteViews } from "../lib/pos/navigation.mjs";
 
 const priorityRank = { critical: 0, high: 1, medium: 2, low: 3 };
 const priorityLabel = { critical: "Kritiek", high: "Hoog", medium: "Midden", low: "Laag" };
@@ -52,7 +56,8 @@ const routeViews = {
   "/agenda": "calendar",
   "/marketing": "marketing",
   "/offertes": "quotes",
-  "/kassa/betalingen": "posPayments",
+  ...posRouteViews,
+  "/beveiliging/versiebeheer": "posVersions",
   "/ai": "assistant",
   "/gebruikers": "users",
   "/uren": "hours",
@@ -343,6 +348,9 @@ export default function HorecaOsApp() {
     calendar: isOwner,
     quotes: activeWorkspace?.role === "owner",
     posPayments: activeWorkspace?.role === "owner",
+    posOverview: activeWorkspace?.role === "owner",
+    posSection: activeWorkspace?.role === "owner",
+    posVersions: activeWorkspace?.role === "owner",
     marketing: canUseFeature("marketing:read") || canUseFeature("marketing:manage") || canUseFeature("social:read"),
     security: true,
   }), [canUseFeature, ticketVisibility, isOwner, activeWorkspace?.role]);
@@ -488,7 +496,7 @@ export default function HorecaOsApp() {
           {featureVisibility.calendar && <NavLink href="/agenda" active={activeView === "calendar"}>Agenda</NavLink>}
           {featureVisibility.marketing && <NavLink href="/marketing" active={activeView === "marketing"}>Marketing</NavLink>}
           {featureVisibility.quotes && <NavLink href="/offertes" active={activeView === "quotes"}>Gasten & offertes</NavLink>}
-          {featureVisibility.posPayments && <NavLink href="/kassa/betalingen" active={activeView === "posPayments"}>Kassa – betalingen (test)</NavLink>}
+          {featureVisibility.posOverview && <PosNavigation pathname={pathname} />}
           {featureVisibility.assistant && <NavLink href="/ai" active={activeView === "assistant"}>AI-assistent</NavLink>}
           {featureVisibility.users && <NavLink href="/gebruikers" active={activeView === "users"}>Gebruikers & rollen</NavLink>}
           {featureVisibility.hours && <NavLink href="/uren" active={activeView === "hours"}>Uren</NavLink>}
@@ -496,6 +504,7 @@ export default function HorecaOsApp() {
           {featureVisibility.integrations && <NavLink href="/koppelingen" active={activeView === "integrations"}>Koppelingen</NavLink>}
           <NavLink href="/beveiliging" active={activeView === "security" || activeView === "backups"}>Beveiliging</NavLink>
           {activeWorkspace?.role === "owner" && <NavLink href="/beveiliging/backups" active={activeView === "backups"}>Back-ups</NavLink>}
+          {featureVisibility.posVersions && <NavLink href="/beveiliging/versiebeheer" active={pathname === "/beveiliging/versiebeheer"}>Versiebeheer</NavLink>}
         </nav>
         <button className="nav logout" onClick={() => supabase.auth.signOut()}>Uitloggen</button>
       </aside>
@@ -566,6 +575,9 @@ export default function HorecaOsApp() {
         {activeView === "mail" && featureVisibility.mail && <MailAgenda workspaceId={workspaceId} businessId={businessId} session={session} />}
         {activeView === "calendar" && featureVisibility.calendar && <CalendarOverview workspaceId={workspaceId} session={session} />}
         {activeView === "quotes" && featureVisibility.quotes && <Quotes key={workspaceId} workspaceId={workspaceId} businessId={businessId} businesses={visibleBusinesses} session={session} />}
+        {activeView === "posOverview" && featureVisibility.posOverview && <PosModuleOverview pathname={pathname} />}
+        {activeView === "posSection" && featureVisibility.posSection && <PosModuleOverview pathname={pathname} />}
+        {activeView === "posVersions" && featureVisibility.posVersions && <VersionHistory />}
         {activeView === "posPayments" && featureVisibility.posPayments && <PosPaymentLab key={workspaceId} businessId={businessId} businesses={visibleBusinesses} />}
         {activeView === "marketing" && featureVisibility.marketing && <MarketingAgendaNavigation
           businessId={businessId} businesses={visibleBusinesses}
