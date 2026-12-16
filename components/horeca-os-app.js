@@ -21,6 +21,7 @@ import StaffTicketForm from "./staff-ticket-form";
 import StaffTickets from "./staff-tickets";
 import Quotes from "./quotes";
 import BackupOverview from "./backup-overview";
+import PosPaymentLab from "./pos-payment-lab";
 
 const priorityRank = { critical: 0, high: 1, medium: 2, low: 3 };
 const priorityLabel = { critical: "Kritiek", high: "Hoog", medium: "Midden", low: "Laag" };
@@ -51,6 +52,7 @@ const routeViews = {
   "/agenda": "calendar",
   "/marketing": "marketing",
   "/offertes": "quotes",
+  "/kassa/betalingen": "posPayments",
   "/ai": "assistant",
   "/gebruikers": "users",
   "/uren": "hours",
@@ -340,6 +342,7 @@ export default function HorecaOsApp() {
     mail: isOwner,
     calendar: isOwner,
     quotes: activeWorkspace?.role === "owner",
+    posPayments: activeWorkspace?.role === "owner",
     marketing: canUseFeature("marketing:read") || canUseFeature("marketing:manage") || canUseFeature("social:read"),
     security: true,
   }), [canUseFeature, ticketVisibility, isOwner, activeWorkspace?.role]);
@@ -485,6 +488,7 @@ export default function HorecaOsApp() {
           {featureVisibility.calendar && <NavLink href="/agenda" active={activeView === "calendar"}>Agenda</NavLink>}
           {featureVisibility.marketing && <NavLink href="/marketing" active={activeView === "marketing"}>Marketing</NavLink>}
           {featureVisibility.quotes && <NavLink href="/offertes" active={activeView === "quotes"}>Gasten & offertes</NavLink>}
+          {featureVisibility.posPayments && <NavLink href="/kassa/betalingen" active={activeView === "posPayments"}>Kassa – betalingen (test)</NavLink>}
           {featureVisibility.assistant && <NavLink href="/ai" active={activeView === "assistant"}>AI-assistent</NavLink>}
           {featureVisibility.users && <NavLink href="/gebruikers" active={activeView === "users"}>Gebruikers & rollen</NavLink>}
           {featureVisibility.hours && <NavLink href="/uren" active={activeView === "hours"}>Uren</NavLink>}
@@ -562,6 +566,7 @@ export default function HorecaOsApp() {
         {activeView === "mail" && featureVisibility.mail && <MailAgenda workspaceId={workspaceId} businessId={businessId} session={session} />}
         {activeView === "calendar" && featureVisibility.calendar && <CalendarOverview workspaceId={workspaceId} session={session} />}
         {activeView === "quotes" && featureVisibility.quotes && <Quotes key={workspaceId} workspaceId={workspaceId} businessId={businessId} businesses={visibleBusinesses} session={session} />}
+        {activeView === "posPayments" && featureVisibility.posPayments && <PosPaymentLab key={workspaceId} businessId={businessId} businesses={visibleBusinesses} />}
         {activeView === "marketing" && featureVisibility.marketing && <MarketingAgendaNavigation
           businessId={businessId} businesses={visibleBusinesses}
           renderAgenda={(agendaBusinesses, onPlanDate, refreshToken, onOpenDossier, resumeEvent, savedEvent) => <MarketingOverview key={businessId} workspaceId={workspaceId} businesses={agendaBusinesses} session={session} onPlanDate={onPlanDate} refreshToken={refreshToken} onOpenDossier={onOpenDossier} resumeEvent={resumeEvent} savedEvent={savedEvent} />}
